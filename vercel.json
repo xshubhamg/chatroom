@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/ws/:roomId",
+      "destination": "/api/ws?roomId=:roomId"
+    }
+  ]
+}
