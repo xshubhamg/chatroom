@@ -1,8 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { nanoid } from "nanoid";
 
-import { STORAGE_KEY } from "@/lib/constants";
+import { ANIMALS, STORAGE_KEY } from "@/lib/constants";
 
 const USERNAME_EVENT = "chat:username-change";
 
@@ -45,6 +46,11 @@ export function useStoredUsername() {
 export function setStoredUsername(username: string) {
   window.localStorage.setItem(STORAGE_KEY, username);
   notifyUsernameChange();
+}
+
+export function generateUsername(): string {
+  const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
+  return `anonymous-${animal}-${nanoid(5)}`;
 }
 
 export function ensureStoredUsername(createUsername: () => string) {

@@ -1,4 +1,4 @@
-// Shared types for WebSocket protocol between server and client
+// Shared chat types. Server-to-client events use the same names over SSE.
 
 export interface ChatMessage {
   id: string;

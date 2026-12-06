@@ -1,5 +1,4 @@
 export const ROOM_TTL_SECONDS = 60 * 10; // 10 minutes
-export const WS_PORT = 3001;
 
 export const ANIMALS = [
   "wolf",

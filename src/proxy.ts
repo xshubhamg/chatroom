@@ -1,7 +1,8 @@
 import { nanoid } from "nanoid";
 import { NextRequest, NextResponse } from "next/server";
 import { ROOM_TTL_SECONDS } from "./lib/constants";
-import { redis } from "./lib/redis";
+import { getMeta, metaKey, touchRoom } from "./lib/room";
+import { getRedis } from "./lib/redis";
 
 export const proxy = async (req: NextRequest) => {
   const pathname = req.nextUrl.pathname;
@@ -10,14 +11,20 @@ export const proxy = async (req: NextRequest) => {
   if (!roomMatch) return NextResponse.redirect(new URL("/", req.url));
 
   const roomId = roomMatch[1];
-  const meta = await redis.hgetall<{ connected: string[]; createdAt: number }>(
-    `meta:${roomId}`,
-  );
+
+  let meta;
+  try {
+    meta = await getMeta(roomId);
+  } catch {
+    // Redis unavailable — let the page render and surface the error
+    // through the API instead of breaking the redirect chain.
+    return NextResponse.next();
+  }
 
   if (!meta)
     return NextResponse.redirect(new URL("/?error=room-not-found", req.url));
 
-  const connected = Array.isArray(meta.connected) ? meta.connected : [];
+  const connected = meta.connected;
 
   const existingToken = req.cookies.get("x-auth-token")?.value;
 
@@ -37,9 +44,13 @@ export const proxy = async (req: NextRequest) => {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
+    maxAge: ROOM_TTL_SECONDS,
   });
 
-  await redis.hset(`meta:${roomId}`, { connected: [...connected, token] });
+  const redis = getRedis();
+  await redis.hset(metaKey(roomId), { connected: [...connected, token] });
+  // A fresh participant counts as activity — restart the inactivity timer.
+  await touchRoom(roomId);
 
   return response;
 };
