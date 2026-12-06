@@ -1,19 +1,10 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
-import { nanoid } from "nanoid";
 import { Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 
-import { api } from "@/lib/eden";
 import { useChat } from "@/hooks/useChat";
-import { ANIMALS } from "@/lib/constants";
-import { ensureStoredUsername, useStoredUsername } from "@/lib/username-store";
-
-function generateUsername(): string {
-  const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
-  return `anonymous-${animal}-${nanoid(5)}`;
-}
+import { ensureStoredUsername, generateUsername, useStoredUsername } from "@/lib/username-store";
 
 function formatTime(seconds: number) {
   const m = Math.floor(seconds / 60);
@@ -26,7 +17,7 @@ function formatTimestamp(ts: number) {
   return `${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}:${d.getSeconds().toString().padStart(2, "0")}`;
 }
 
-function RoomPageContent({ roomId, username, token }: { roomId: string; username: string; token: string }) {
+function RoomPageContent({ roomId, username }: { roomId: string; username: string }) {
   const router = useRouter();
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -38,14 +29,31 @@ function RoomPageContent({ roomId, username, token }: { roomId: string; username
     timeRemaining,
     isConnected,
     isDestroyed,
+    authError,
     sendMessage,
     sendTyping,
     destroyRoom
-  } = useChat(roomId, username, token);
+  } = useChat(roomId, username);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, typingUsers]);
+
+  if (authError) {
+    return (
+      <div className="min-h-screen bg-black/90 flex flex-col items-center justify-center p-4">
+        <h1 className="text-4xl md:text-6xl font-bold text-red-500 mb-4 tracking-widest text-center">CONNECTION FAILED</h1>
+        <p className="text-zinc-500 mb-8 text-center font-mono">{authError}</p>
+        <button
+          type="button"
+          onClick={() => router.push("/")}
+          className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-mono tracking-widest transition-colors cursor-pointer"
+        >
+          RETURN HOME
+        </button>
+      </div>
+    );
+  }
 
   if (isDestroyed) {
     return (
@@ -228,23 +236,7 @@ function RoomPageContent({ roomId, username, token }: { roomId: string; username
 
 export default function RoomPage({ params }: { params: Promise<{ roomId: string }> }) {
   const { roomId } = use(params);
-  const router = useRouter();
   const username = useStoredUsername();
-
-  const tokenQuery = useQuery({
-    queryKey: ["room-token"],
-    queryFn: async () => {
-      const res = await api.rooms.token.get();
-
-      if (res.status !== 200 || !res.data?.token) {
-        throw new Error(res.data?.error ?? "Missing room token");
-      }
-
-      return res.data.token;
-    },
-    enabled: Boolean(username),
-    staleTime: Infinity,
-  });
 
   useEffect(() => {
     ensureStoredUsername(generateUsername);
@@ -254,25 +246,5 @@ export default function RoomPage({ params }: { params: Promise<{ roomId: string 
     return null;
   }
 
-  if (tokenQuery.isPending) {
-    return null;
-  }
-
-  if (tokenQuery.isError || !tokenQuery.data) {
-    return (
-      <div className="min-h-screen bg-black/90 flex flex-col items-center justify-center p-4">
-        <h1 className="text-4xl md:text-6xl font-bold text-red-500 mb-4 tracking-widest text-center">CONNECTION FAILED</h1>
-        <p className="text-zinc-500 mb-8 text-center font-mono">We could not verify this chat session. Return home and try again.</p>
-        <button
-          type="button"
-          onClick={() => router.push("/")}
-          className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-mono tracking-widest transition-colors cursor-pointer"
-        >
-          RETURN HOME
-        </button>
-      </div>
-    );
-  }
-
-  return <RoomPageContent key={`${roomId}:${username}:${tokenQuery.data}`} roomId={roomId} username={username} token={tokenQuery.data} />;
+  return <RoomPageContent key={`${roomId}:${username}`} roomId={roomId} username={username} />;
 }

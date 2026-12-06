@@ -1,26 +1,19 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { nanoid } from "nanoid";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
-import { api } from "@/lib/eden";
-import { ANIMALS } from "@/lib/constants";
+import { createRoom } from "@/lib/api";
 import {
   ensureStoredUsername,
+  generateUsername,
   setStoredUsername,
   useStoredUsername,
 } from "@/lib/username-store";
 import { RefreshCw } from "lucide-react";
 
 /* ── helpers ──────────────────────────────────────────── */
-
-function generateUsername(): string {
-  const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
-  const id = nanoid(5);
-  return `anonymous-${animal}-${id}`;
-}
 
 function extractRoomId(input: string): string {
   const trimmed = input.trim();
@@ -97,17 +90,11 @@ function HomeContent() {
 
   /* ── mutations ──────────────────────────────────────── */
 
-  const createRoom = useMutation({
-    mutationFn: async () => {
-      const res = await api.rooms.create.post();
-      return res;
-    },
-    onSuccess: async (res) => {
+  const createRoomMutation = useMutation({
+    mutationFn: createRoom,
+    onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: ["rooms"] });
-
-      if (res.data && res.status === 200) {
-        router.push(`/room/${res.data.roomId}`);
-      }
+      router.push(`/room/${data.roomId}`);
     },
   });
 
@@ -183,13 +170,13 @@ function HomeContent() {
             </p>
             <button
               type="button"
-              onClick={() => createRoom.mutate()}
-              disabled={createRoom.isPending}
+              onClick={() => createRoomMutation.mutate()}
+              disabled={createRoomMutation.isPending}
               className="w-full cursor-pointer rounded bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {createRoom.isPending ? "CREATING..." : "CREATE SECURE ROOM"}
+              {createRoomMutation.isPending ? "CREATING..." : "CREATE SECURE ROOM"}
             </button>
-            {createRoom.isError && (
+            {createRoomMutation.isError && (
               <p className="mt-2 text-xs text-red-400">
                 {">"} Failed to create room. Try again.
               </p>
